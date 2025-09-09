@@ -1,6 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Linking, Clipboard } from 'react-native';
+
+
+
 import {
   Alert,
   FlatList, ScrollView,
@@ -63,36 +67,34 @@ export default function EwalletScreen() {
   //   }
   //   setRewards(data || []);
   // };
-
   const fetchRewards = async () => {
   try {
-    // 1. Try API Coupons First
-    const response = await fetch(
-      'https://get-amazon-coupon.p.rapidapi.com/amazon/coupon/?start_date=2023-10-01&page=1&sort=addtime_desc',
-      {
-        method: 'GET',
-        headers: {
-          'x-rapidapi-key': 'fb472f8146msheee431dbca92c78p12ad6bjsncf3d45d16430',
-          'x-rapidapi-host': 'get-amazon-coupon.p.rapidapi.com',
-        },
-      }
-    );
+    const API_KEY = "8d4f9246ea6c31ba7135ce3f8ea82a88";
 
+    // Build the API URL
+    const url = `https://feed.linkmydeals.com/getOffers/?API_KEY=${API_KEY}&format=json`;
+
+    // Attempt to fetch offers from LinkMyDeals
+    const response = await fetch(url);
     const result = await response.json();
-    console.log("API Response:", result);
+    console.log("LinkMyDeals API Response:", result);
 
-    let couponsWithPoints = result?.data?.map(coupon => ({
-      ...coupon,
-      reward_id: coupon.id?.toString() || Math.random().toString(), // for keyExtractor
-      title: coupon.title || "Amazon Coupon",
-      required_points: 50,
-      code: coupon.code || "N/A",
-      link: coupon.link || "https://amazon.in",
-    })) || [];
+    let couponsWithPoints = [];
 
-    // 2. If no API coupons → load Supabase Rewards
-    if (couponsWithPoints.length === 0) {
-      console.log("⚠️ API returned no coupons, loading mock rewards from Supabase...");
+    if (result?.result && result.offers?.length > 0) {
+      // Map API offers to app format
+      couponsWithPoints = result.offers.map((offer) => ({
+        reward_id: offer["LMD ID"]?.toString() || Math.random().toString(),
+        title: offer.Title || offer["Offer Text"] || "LinkMyDeals Coupon",
+        required_points: 50, // default points
+        code: offer.Code || "N/A",
+        link: offer.URL || offer["Affiliate Link"] || "https://www.amazon.in",
+        type: offer.Type || "Coupon",
+        store: offer.Store || "Unknown",
+      }));
+    } else {
+      console.warn("⚠️ API returned no offers, falling back to Supabase rewards...");
+      // If API returns empty → fallback to Supabase
       const { data, error } = await supabase
         .from('rewards')
         .select('*')
@@ -104,14 +106,15 @@ export default function EwalletScreen() {
         setRewards([]); // fallback empty
         return;
       }
+
       couponsWithPoints = data || [];
     }
 
     setRewards(couponsWithPoints);
   } catch (error) {
-    console.error("Error fetching rewards:", error);
+    console.error("Error fetching LinkMyDeals API, falling back to Supabase:", error);
 
-    // 3. If API completely fails → fallback Supabase rewards
+    // Fallback: Supabase rewards
     const { data, error: dbError } = await supabase
       .from('rewards')
       .select('*')
@@ -120,13 +123,78 @@ export default function EwalletScreen() {
 
     if (dbError) {
       console.error("Supabase Error:", dbError);
-      setRewards([]);
+      setRewards([]); // final fallback
       return;
     }
 
     setRewards(data || []);
   }
 };
+
+
+  // const fetchRewards = async () => {
+  // try {
+  //   // 1. Try API Coupons First
+  //   const response = await fetch(
+  //     'https://fetch-coupons.p.rapidapi.com/',
+  //     {
+  //       method: 'GET',
+  //       headers: {
+  //         'x-rapidapi-key': 'fb472f8146msheee431dbca92c78p12ad6bjsncf3d45d16430',
+  //         'x-rapidapi-host': 'fetch-coupons.p.rapidapi.com',
+  //       },
+  //     }
+  //   );
+
+//     const result = await response.json();
+//     console.log("API Response:", result);
+
+//     let couponsWithPoints = result?.data?.map(coupon => ({
+//       ...coupon,
+//       reward_id: coupon.id?.toString() || Math.random().toString(), // for keyExtractor
+//       title: coupon.title || "Amazon Coupon",
+//       required_points: 50,
+//       code: coupon.code || "N/A",
+//       link: coupon.link || "https://amazon.in",
+//     })) || [];
+
+//     // 2. If no API coupons → load Supabase Rewards
+//     if (couponsWithPoints.length === 0) {
+//       console.log("⚠️ API returned no coupons, loading mock rewards from Supabase...");
+//       const { data, error } = await supabase
+//         .from('rewards')
+//         .select('*')
+//         .eq('active', true)
+//         .order('required_points', { ascending: true });
+
+//       if (error) {
+//         console.error("Supabase Error:", error);
+//         setRewards([]); // fallback empty
+//         return;
+//       }
+//       couponsWithPoints = data || [];
+//     }
+
+//     setRewards(couponsWithPoints);
+//   } catch (error) {
+//     console.error("Error fetching rewards:", error);
+
+//     // 3. If API completely fails → fallback Supabase rewards
+//     const { data, error: dbError } = await supabase
+//       .from('rewards')
+//       .select('*')
+//       .eq('active', true)
+//       .order('required_points', { ascending: true });
+
+//     if (dbError) {
+//       console.error("Supabase Error:", dbError);
+//       setRewards([]);
+//       return;
+//     }
+
+//     setRewards(data || []);
+//   }
+// };
 
 
   // redeem reward

@@ -209,7 +209,7 @@ const RequestCard = ({ item, table, onUpdate }) => {
   }, [item.user_id]);
 
   return (
-    <View style={[styles.card,status && status !== "pending"  ? { backgroundColor: "#f0f0f0", opacity: 0.85 } : {}]}>
+    <View style={[styles.card,status && status.toLowerCase() !== "pending"  ? { backgroundColor: "#f0f0f0", opacity: 0.85 } : {}]}>
       {item.is_urgent && (
         <View style={styles.urgentBadge}><Text style={styles.urgentText}>!</Text></View>
       )}
